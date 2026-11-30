@@ -3,70 +3,437 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-<title> Калькулятор баллов </title>
-<style>
-    body {
-        background-color: #0f172a;
-    }
+    <title>Калькулятор баллов</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            font: 100%/1.5 system-ui, sans-serif;
+            color: #e2e8f0;
+            background: #0f172a;
+            --surface: #162236;
+            --field: #101b2d;
+            --border: #344761;
+            --muted: #afbdd0;
+            --teal: #5eead4;
+            --teal-light: #99f6e4;
+        }
 
-    h1, h2, h3, h4 {
-        color: #e2e8f0;
-        font-family: Georgia;
-        font-size: 24px;
-    }
+        *, *::before, *::after { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { margin: 0; }
 
-    input, select {
-        background-color: #1e293b;
-        color: #f1f5f9;
-        border: 1px solid #64748b;
-    }
+        main {
+            max-width: 46rem;
+            margin: 0 auto;
+            padding: clamp(1.5rem, 6vw, 3.75rem) 1rem;
+        }
 
-    input {
-        padding: 20px;
-        font-size: 30px;
-    }
+        h1, h2, p { margin: 0; }
 
-    select {
-        padding: 30px;
-        appearance: none;
-    }
+        h1 {
+            margin-bottom: 1.125rem;
+            font-size: clamp(1.875rem, 6vw, 2.75rem);
+            line-height: 1.1;
+            letter-spacing: -0.035em;
+        }
 
-    button {
-        background-color: #5eead4;
-        color: #042f2e;
-        border: 1px solid #5eead4;
-        padding: 10px;
-    }
+        h2 { font-size: 1.375rem; line-height: 1.25; }
 
-    button:hover {
-        background-color: #99f6e4;
-    }
+        .calculator, dialog {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            box-shadow: 0 1rem 2.5rem #07101d55;
+        }
 
-    input:focus-visible, select:focus-visible, button:focus-visible {
-        outline: 2px solid #5eead4;
-        outline-offset: 2px;
-    }
+        .tabs {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.375rem;
+            padding: 0.5rem;
+            border-bottom: 1px solid var(--border);
+        }
 
-    p {
-        color: #fde68a;
-        font-size: 24px;
-    }
-</style>
+        [role="tabpanel"] { padding: clamp(1rem, 4vw, 1.75rem); }
+
+        .hint {
+            margin-top: 0.5rem;
+            color: var(--muted);
+            font-size: 0.9375rem;
+        }
+
+        .fields {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.875rem 1rem;
+            margin: 1.125rem 0;
+        }
+
+        .field { display: grid; align-content: end; gap: 0.375rem; }
+        label { font-size: 0.875rem; font-weight: 600; }
+
+        input, select, button {
+            min-height: 2.75rem;
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            color: inherit;
+            font: inherit;
+        }
+
+        input, select {
+            width: 100%;
+            min-width: 0;
+            background: var(--field);
+            padding: 0.5rem 0.75rem;
+        }
+
+        button {
+            background: var(--field);
+            padding: 0.5rem 0.875rem;
+            font-weight: 650;
+            cursor: pointer;
+        }
+
+        button:hover { border-color: var(--teal); }
+        :is(button, input, select):disabled { opacity: 0.55; cursor: default; }
+
+        [role="tab"] {
+            border-color: transparent;
+            background: transparent;
+            padding-inline: 0.25rem;
+            color: var(--muted);
+            font-size: 0.875rem;
+        }
+
+        [role="tab"][aria-selected="true"] {
+            background: #5eead41a;
+            border-color: #5eead459;
+            color: var(--teal-light);
+        }
+
+        .primary {
+            border-color: var(--teal);
+            background: var(--teal);
+            color: #042f2e;
+        }
+
+        .primary:hover { background: var(--teal-light); }
+
+        :focus-visible {
+            outline: 2px solid var(--teal);
+            outline-offset: 2px;
+        }
+
+        .result, .forecast-card {
+            margin-top: 1rem;
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            background: var(--field);
+        }
+
+        .result { display: block; padding: 0.75rem 1rem; color: #fde68a; }
+        .result:empty, .dialog-error:empty { display: none; }
+        [data-error], .dialog-error { color: #fecaca; }
+        [aria-invalid="true"] { border-color: #fca5a5; }
+
+        .class-results {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.75rem;
+            margin: 1rem 0 0;
+        }
+
+        .class-results > div {
+            padding: 0.75rem 1rem;
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            background: var(--field);
+        }
+
+        .class-results dt { color: var(--muted); font-size: 0.875rem; }
+        .class-results dd {
+            margin: 0.25rem 0 0;
+            color: var(--teal-light);
+            font-size: 1.5rem;
+            font-weight: 650;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .check {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.625rem;
+        }
+
+        .check input {
+            width: 1.125rem;
+            height: 1.125rem;
+            min-height: 0;
+            flex: none;
+            margin: 0;
+            accent-color: var(--teal);
+        }
+
+        .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+
+        .forecast-card { overflow: hidden; }
+        .forecast-card > p { padding: 0.75rem 0.875rem; }
+        #forecast-summary {
+            padding: 0.75rem 0.875rem;
+            border-top: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 0.875rem;
+        }
+
+        table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.875rem; }
+        th, td { padding: 0.625rem 0.75rem; border-top: 1px solid var(--border); }
+        th:first-child { width: 46%; text-align: left; }
+        thead th { color: var(--teal-light); }
+        tbody th { color: var(--muted); font-weight: 550; }
+        td { text-align: center; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+        dialog {
+            width: min(34rem, 100% - 2rem);
+            max-height: calc(100% - 2rem);
+            margin: auto;
+            padding: clamp(1rem, 4vw, 1.5rem);
+            color: inherit;
+        }
+
+        dialog::backdrop { background: #020617c9; }
+        dialog .actions { justify-content: flex-end; }
+        dialog .fields + .fields { margin-top: 0; }
+        #copy-sor { grid-column: 1 / -1; justify-self: start; }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            padding: 0;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+
+        @media (max-width: 34rem) {
+            .fields { grid-template-columns: minmax(0, 1fr); }
+            th, td { padding: 0.5rem 0.375rem; }
+        }
+
+        @media (max-width: 28rem) {
+            .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .class-results > div { padding-inline: 0.625rem; }
+        }
+    </style>
+    <script src="Расчет.js" defer></script>
 </head>
 <body>
-    <h4>Какая оценка вам нужна</h4>
-    <select id="grade">
-        <option> 4 </option>
-        <option> 5 </option>
-</select>
-    <h1>Напишите свой процент ФО</h1>
-    <input type="text" id="fo">
-    <h2> Напишите свой процент СОР</h2>
-    <input type ="text" id="sor">
-    <h3>Максимум баллов за СОЧ</h3>
-    <input type="text" id="soch-max">
-    <button id="calculate" > Отправить</button>
-    <p id="result">Здесь появится результат</p>
-    <script src="Расчет.js"></script>
+    <main>
+        <h1>Калькулятор баллов</h1>
+        <div class="calculator">
+            <div class="tabs" role="tablist" aria-label="Виды расчёта">
+                <button type="button" id="tab-soch" role="tab" aria-selected="true" aria-controls="panel-soch">СОЧ</button>
+                <button type="button" id="tab-sor" role="tab" aria-selected="false" aria-controls="panel-sor" tabindex="-1">СОР</button>
+                <button type="button" id="tab-forecast" role="tab" aria-selected="false" aria-controls="panel-forecast" tabindex="-1">Прогноз ФО</button>
+                <button type="button" id="tab-class" role="tab" aria-selected="false" aria-controls="panel-class" tabindex="-1">Успеваемость</button>
+            </div>
+
+            <section id="panel-soch" role="tabpanel" aria-labelledby="tab-soch">
+                <h2>Сколько баллов нужно за СОЧ?</h2>
+                <p class="hint">ФО и СОР дают до 25 п. п. каждый, СОЧ — до 50.</p>
+                <form id="soch-form" novalidate>
+                    <div class="fields">
+                        <div class="field">
+                            <label for="grade">Цель за четверть</label>
+                            <select id="grade">
+                                <option value="4">4 (65%)</option>
+                                <option value="5">5 (85%)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="fo">Вклад ФО из 25</label>
+                            <input type="text" id="fo" inputmode="decimal" autocomplete="off">
+                        </div>
+                        <div class="field">
+                            <label for="sor">Вклад СОР из 25</label>
+                            <input type="text" id="sor" inputmode="decimal" autocomplete="off">
+                        </div>
+                        <div class="field">
+                            <label for="soch-max">Максимум баллов за СОЧ</label>
+                            <input type="text" id="soch-max" inputmode="numeric" autocomplete="off">
+                        </div>
+                    </div>
+                    <button type="submit" id="calculate" class="primary">Рассчитать</button>
+                    <output id="result" class="result" aria-live="polite" for="grade fo sor soch-max"></output>
+                </form>
+            </section>
+
+            <section id="panel-sor" role="tabpanel" aria-labelledby="tab-sor" hidden>
+                <h2>Оценка за СОР</h2>
+                <p class="hint">Пороги для 3, 4 и 5 — 45%, 65% и 85%.</p>
+                <form id="sor-form" novalidate>
+                    <div class="fields">
+                        <div class="field">
+                            <label for="sor-score">Набранные баллы</label>
+                            <input type="text" id="sor-score" inputmode="decimal" autocomplete="off">
+                        </div>
+                        <div class="field">
+                            <label for="sor-score-max">Максимум баллов за СОР</label>
+                            <input type="text" id="sor-score-max" inputmode="decimal" autocomplete="off">
+                        </div>
+                    </div>
+                    <button type="submit" class="primary">Рассчитать</button>
+                    <output id="sor-result" class="result" aria-live="polite" for="sor-score sor-score-max"></output>
+                </form>
+            </section>
+
+            <section id="panel-forecast" role="tabpanel" aria-labelledby="tab-forecast" hidden>
+                <h2>Сколько ФО нужно до нужной оценки?</h2>
+                <div id="forecast-inputs">
+                    <div class="fields">
+                        <div class="field">
+                            <label for="forecast-fo">Текущий процент ФО</label>
+                            <input type="text" id="forecast-fo" inputmode="decimal" autocomplete="off">
+                        </div>
+                        <div class="field">
+                            <label for="forecast-scale">Шкала процента ФО</label>
+                            <select id="forecast-scale">
+                                <option value="25">из 25</option>
+                                <option value="100">из 100</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="forecast-count">Количество ФО</label>
+                            <input type="text" id="forecast-count" inputmode="numeric" autocomplete="off" placeholder="0, если ФО ещё нет" aria-describedby="forecast-count-hint">
+                            <p class="sr-only" id="forecast-count-hint">Введи 0, если ФО ещё нет.</p>
+                        </div>
+                        <div class="field">
+                            <label for="forecast-grade">Цель за четверть</label>
+                            <select id="forecast-grade">
+                                <option value="3">3 (40%)</option>
+                                <option value="4">4 (65%)</option>
+                                <option value="5" selected>5 (85%)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <label class="check">
+                        <input type="checkbox" id="forecast-approximate">
+                        Процент ФО округлён в дневнике
+                    </label>
+                </div>
+                <div class="actions">
+                    <button type="button" id="edit-assessments" aria-haspopup="dialog">Данные СОР и СОЧ…</button>
+                </div>
+                <div class="forecast-card">
+                    <p id="forecast-status" role="status"></p>
+                    <div id="forecast-report" hidden>
+                        <p id="forecast-summary"></p>
+                        <table>
+                            <caption class="sr-only">Сравнение двух вариантов следующей ФО</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Показатель</th>
+                                    <th scope="col">ФО на 9</th>
+                                    <th scope="col">ФО на 10</th>
+                                </tr>
+                            </thead>
+                            <tbody id="forecast-rows"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="panel-class" role="tabpanel" aria-labelledby="tab-class" hidden>
+                <h2>Успеваемость класса</h2>
+                <p class="hint" id="class-hint">Укажи число учеников и распределение оценок. Пустые поля для оценок считаются нулём.</p>
+                <form id="class-form" novalidate aria-describedby="class-hint">
+                    <div class="fields">
+                        <div class="field">
+                            <label for="class-total">Количество учащихся</label>
+                            <input type="text" id="class-total" inputmode="numeric" autocomplete="off" required>
+                        </div>
+                        <div class="field">
+                            <label for="class-fives">Количество пятёрок (5)</label>
+                            <input type="text" id="class-fives" inputmode="numeric" autocomplete="off" placeholder="0">
+                        </div>
+                        <div class="field">
+                            <label for="class-fours">Количество четвёрок (4)</label>
+                            <input type="text" id="class-fours" inputmode="numeric" autocomplete="off" placeholder="0">
+                        </div>
+                        <div class="field">
+                            <label for="class-threes">Количество троек (3)</label>
+                            <input type="text" id="class-threes" inputmode="numeric" autocomplete="off" placeholder="0">
+                        </div>
+                        <div class="field">
+                            <label for="class-twos">Количество двоек (2)</label>
+                            <input type="text" id="class-twos" inputmode="numeric" autocomplete="off" placeholder="0">
+                        </div>
+                        <div class="field">
+                            <label for="class-ungraded">Не аттестованы (н/а)</label>
+                            <input type="text" id="class-ungraded" inputmode="numeric" autocomplete="off" placeholder="0">
+                        </div>
+                    </div>
+                    <button type="submit" class="primary">Рассчитать</button>
+                    <p id="class-error" class="result" role="alert"></p>
+                </form>
+                <div role="status" aria-atomic="true">
+                    <dl id="class-results" class="class-results" hidden>
+                        <div><dt>Успеваемость</dt><dd id="class-pass-rate"></dd></div>
+                        <div><dt>Качество знаний</dt><dd id="class-quality"></dd></div>
+                        <div><dt>Степень обученности (СОУ)</dt><dd id="class-attainment"></dd></div>
+                        <div><dt>Средний балл</dt><dd id="class-average"></dd></div>
+                    </dl>
+                </div>
+                <p id="class-method" class="hint" hidden>«Н/а» учитывается в численности класса и даёт 7 баллов в СОУ. Средний балл считается по выставленным оценкам.</p>
+            </section>
+        </div>
+    </main>
+
+    <dialog id="assessment-dialog" aria-labelledby="assessment-title">
+        <h2 id="assessment-title">Данные СОР и СОЧ</h2>
+        <p class="hint" id="assessment-hint">Введи фактические или ожидаемые баллы. Вклад СОР из 25 и максимум СОЧ общие с вкладкой «СОЧ».</p>
+        <form id="assessment-form" novalidate aria-describedby="assessment-hint">
+            <div class="fields">
+                <div class="field">
+                    <label for="sor-mode">Данные СОР</label>
+                    <select id="sor-mode" autofocus>
+                        <option value="contribution">Вклад из 25</option>
+                        <option value="points">Баллы за все СОР</option>
+                    </select>
+                </div>
+                <div class="field" id="contribution-field">
+                    <label for="assessment-sor">Вклад СОР из 25</label>
+                    <input type="text" id="assessment-sor" inputmode="decimal" autocomplete="off">
+                </div>
+            </div>
+            <div class="fields" id="sor-points-fields" hidden>
+                <div class="field">
+                    <label for="assessment-sor-points">Баллы за все СОР</label>
+                    <input type="text" id="assessment-sor-points" inputmode="decimal" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="assessment-sor-max">Максимум баллов за все СОР</label>
+                    <input type="text" id="assessment-sor-max" inputmode="decimal" autocomplete="off">
+                </div>
+                <button type="button" id="copy-sor">Подставить баллы из вкладки «СОР»</button>
+            </div>
+            <div class="fields">
+                <div class="field">
+                    <label for="assessment-soch-points">Баллы за СОЧ</label>
+                    <input type="text" id="assessment-soch-points" inputmode="decimal" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="assessment-soch-max">Максимум баллов за СОЧ</label>
+                    <input type="text" id="assessment-soch-max" inputmode="numeric" autocomplete="off">
+                </div>
+            </div>
+            <p id="assessment-error" class="dialog-error" role="alert"></p>
+            <div class="actions">
+                <button type="button" id="cancel-assessments">Отмена</button>
+                <button type="submit" class="primary">Применить</button>
+            </div>
+        </form>
+    </dialog>
 </body>
 </html>
