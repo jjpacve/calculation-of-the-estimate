@@ -70,9 +70,23 @@ body {
 h1, h2, h3, p, dl, dd { margin: 0; }
 
 .shell {
+    display: flex;
+    flex-direction: column;
     width: min(100%, 78rem);
+    min-height: 100vh;
     margin-inline: auto;
-    padding: 0 clamp(1rem, 4vw, 2rem) clamp(2rem, 6vw, 5rem);
+    padding: 0 clamp(1rem, 4vw, 2rem) 1.5rem;
+}
+
+.shell > main { flex: 1; }
+
+.site-footer {
+    margin-top: clamp(2rem, 5vw, 4rem);
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.875rem;
+    text-align: center;
 }
 
 .site-header {
