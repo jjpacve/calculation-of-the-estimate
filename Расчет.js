@@ -441,7 +441,8 @@ classForm.addEventListener("submit", (event) => {
     classMethod.hidden = false;
 });
 
-const tabs = [...document.querySelectorAll('[role="tab"]')];
+const tabList = document.querySelector('[role="tablist"]');
+const tabs = [...tabList.querySelectorAll('[role="tab"]')];
 
 function activateTab(selected) {
     for (const tab of tabs) {
@@ -454,7 +455,10 @@ function activateTab(selected) {
 }
 
 tabs.forEach((tab, index) => {
-    tab.addEventListener("click", () => activateTab(tab));
+    tab.addEventListener("click", (event) => {
+        tabList.toggleAttribute("data-pointer-motion", event.detail > 0);
+        activateTab(tab);
+    });
     tab.addEventListener("keydown", (event) => {
         const destinations = {
             ArrowLeft: (index + tabs.length - 1) % tabs.length,
@@ -465,6 +469,7 @@ tabs.forEach((tab, index) => {
         const next = tabs[destinations[event.key]];
         if (!next) return;
         event.preventDefault();
+        tabList.removeAttribute("data-pointer-motion");
         activateTab(next);
         next.focus();
     });
