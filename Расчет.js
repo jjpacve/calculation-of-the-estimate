@@ -438,9 +438,19 @@ function updateForecastMode() {
     element("forecast-quarter-actions").hidden = halfYear;
     element("forecast-period").textContent = halfYear ? "полугодие" : "четверть";
     element("forecast-grade-label").textContent = halfYear ? "Цель за полугодие" : "Цель за четверть";
-    const ownScale = element("forecast-scale").options[0];
-    ownScale.value = String(halfYear ? halfYearFoWeight : foWeight);
-    ownScale.textContent = `из ${ownScale.value}`;
+    const scaleField = element("forecast-scale");
+    const ownScale = scaleField.options[0];
+    const oldWeight = BigInt(ownScale.value);
+    const newWeight = halfYear ? halfYearFoWeight : foWeight;
+    ownScale.value = String(newWeight);
+    ownScale.textContent = `из ${newWeight}`;
+
+    // Шкала «из 25» становится «из 50» и обратно: пересчитываем ФО, чтобы средний балл не менялся.
+    const foField = element("forecast-fo");
+    const fo = decimal(foField.value);
+    if (scaleField.selectedIndex === 0 && oldWeight !== newWeight && inRange(fo, oldWeight)) {
+        foField.value = formatFraction(fo.scale(newWeight, oldWeight));
+    }
     updateForecast();
 }
 
