@@ -40,7 +40,9 @@ const zero = new Fraction(0n);
 const foWeight = 25n;
 const sorWeight = 25n;
 const sochWeight = 50n;
-const quarterTargets = { 3: new Fraction(40n), 4: new Fraction(65n), 5: new Fraction(85n) };
+const halfYearFoWeight = 50n;
+const halfYearSorWeight = 50n;
+const gradeTargets = { 3: new Fraction(40n), 4: new Fraction(65n), 5: new Fraction(85n) };
 
 const element = (id) => document.getElementById(id);
 
@@ -144,12 +146,91 @@ element("soch-form").addEventListener("submit", (event) => {
         return;
     }
 
-    const missing = quarterTargets[grade].subtract(fo.add(sor));
+    const missing = gradeTargets[grade].subtract(fo.add(sor));
     const needed = minimumSochPoints(missing, maximum);
     const message = needed === null
         ? `На ${grade} не хватит даже максимума за СОЧ.`
         : `На ${grade} нужно набрать минимум ${needed} из ${maximum.ceil()} баллов.`;
     showResult("result", message);
+});
+
+function updateTargetMode() {
+    const halfYear = element("half-year-mode").checked;
+    element("quarter-target-panel").hidden = halfYear;
+    element("half-year-target-panel").hidden = !halfYear;
+}
+
+element("target-modes").addEventListener("change", updateTargetMode);
+updateTargetMode();
+
+const halfYearForm = element("half-year-form");
+const halfYearCount = element("half-year-count");
+const halfYearAssessments = [...halfYearForm.querySelectorAll(".half-year-assessment")].map((group) => {
+    const [maximum, points] = group.querySelectorAll("input");
+    return { group, maximum, points };
+});
+
+function updateHalfYearAssessments() {
+    const count = Number(halfYearCount.value);
+    for (const [index, { group, points }] of halfYearAssessments.entries()) {
+        group.hidden = group.disabled = index >= count;
+        if (points) {
+            points.disabled = index >= count - 1;
+            points.closest(".field").hidden = points.disabled;
+        }
+    }
+}
+
+halfYearCount.addEventListener("change", () => {
+    updateHalfYearAssessments();
+    for (const field of halfYearForm.querySelectorAll("[aria-invalid]")) field.removeAttribute("aria-invalid");
+    showResult("half-year-result", "");
+});
+updateHalfYearAssessments();
+
+halfYearForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const output = "half-year-result";
+    const foId = "half-year-fo";
+    const fo = readNumber(foId);
+    if (!inRange(fo, halfYearFoWeight)) {
+        showResult(output, "Введи вклад ФО числом от 0 до 50.", element(foId));
+        return;
+    }
+
+    const count = Number(halfYearCount.value);
+    let earnedPoints = zero;
+    let earlierMaximum = zero;
+    for (const [index, { points, maximum }] of halfYearAssessments.slice(0, count - 1).entries()) {
+        const score = validateScores(points.id, maximum.id, { label: `СОР № ${index + 1}`, wholeMaximum: true });
+        if (score.field) {
+            showResult(output, score.message, score.field);
+            return;
+        }
+        earnedPoints = earnedPoints.add(score.points);
+        earlierMaximum = earlierMaximum.add(score.maximum);
+    }
+
+    const label = `СОР № ${count}`;
+    const { maximum: finalField } = halfYearAssessments[count - 1];
+    const lastMaximum = readNumber(finalField.id);
+    if (!positiveInteger(lastMaximum)) {
+        showResult(output, `Введи максимум баллов за ${label} целым числом больше нуля.`, finalField);
+        return;
+    }
+
+    const grade = element("half-year-grade").value;
+    const totalMaximum = earlierMaximum.add(lastMaximum);
+    // Считаем требуемую сумму баллов за все СОР, затем вычитаем уже набранные.
+    const missing = gradeTargets[grade].subtract(fo)
+        .scale(totalMaximum.numerator, totalMaximum.denominator * halfYearSorWeight)
+        .subtract(earnedPoints);
+    const needed = missing.numerator <= 0n ? 0n : missing.ceil();
+    const limit = lastMaximum.ceil();
+    const message = needed > limit
+        ? `Для оценки «${grade}» за полугодие не хватит даже максимума за ${label}.`
+        : `Для оценки «${grade}» за полугодие нужно минимум ${needed} из ${limit} баллов за ${label}.`;
+    showResult(output, message);
 });
 
 element("sor-form").addEventListener("submit", (event) => {
@@ -167,7 +248,11 @@ element("sor-form").addEventListener("submit", (event) => {
     showResult("sor-result", `${formatFraction(rounded, 10)}%. Оценка за СОР — ${grade === -1 ? 2 : 5 - grade}.`);
 });
 
-for (const [formId, outputId] of [["soch-form", "result"], ["sor-form", "sor-result"]]) {
+for (const [formId, outputId] of [
+    ["soch-form", "result"],
+    ["half-year-form", "half-year-result"],
+    ["sor-form", "sor-result"],
+]) {
     element(formId).addEventListener("input", (event) => {
         event.target.removeAttribute("aria-invalid");
         showResult(outputId, "");
@@ -282,7 +367,7 @@ function updateForecast() {
     }
 
     const currentFo = first ? zero : fo.scale(foWeight, foScale);
-    const target = quarterTargets[element("forecast-grade").value];
+    const target = gradeTargets[element("forecast-grade").value];
     status.textContent = first
         ? "ФО пока нет. Прогноз рассчитан для первой оценки."
         : `Средний балл ФО — ${formatFraction(currentFo.scale(10n, foWeight))} из 10.${approximate.checked ? " Приблизительный прогноз." : ""}`;

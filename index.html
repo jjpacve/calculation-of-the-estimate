@@ -14,7 +14,7 @@
         <header class="site-header">
             <h1 class="brand"><span class="brand-mark" aria-hidden="true"></span>Калькулятор оценок</h1>
             <div class="tabs" role="tablist" aria-label="Виды расчёта">
-                <button type="button" id="tab-soch" role="tab" aria-selected="true" aria-controls="panel-soch">СОЧ</button>
+                <button type="button" id="tab-soch" role="tab" aria-selected="true" aria-controls="panel-soch">Целевой балл</button>
                 <button type="button" id="tab-sor" role="tab" aria-selected="false" aria-controls="panel-sor" tabindex="-1">СОР</button>
                 <button type="button" id="tab-forecast" role="tab" aria-selected="false" aria-controls="panel-forecast" tabindex="-1">Прогноз ФО</button>
                 <button type="button" id="tab-class" role="tab" aria-selected="false" aria-controls="panel-class" tabindex="-1">Успеваемость</button>
@@ -24,10 +24,21 @@
         <main>
             <section id="panel-soch" role="tabpanel" aria-labelledby="tab-soch">
                 <header class="panel-heading">
-                    <h2>Сколько баллов нужно за СОЧ?</h2>
-                    <p>Выбери цель на четверть и внеси данные из дневника.</p>
+                    <h2>Сколько баллов нужно за СОР или СОЧ?</h2>
+                    <p>Выбери желаемую оценку и узнай минимальный балл за последнюю работу.</p>
                 </header>
-                <div class="panel-layout">
+                <fieldset class="target-modes" id="target-modes">
+                    <legend class="sr-only">Режим расчёта целевого балла</legend>
+                    <label>
+                        <input class="sr-only" type="radio" name="target-mode" value="quarter" aria-controls="quarter-target-panel" checked>
+                        <span>СОЧ за четверть</span>
+                    </label>
+                    <label>
+                        <input class="sr-only" type="radio" name="target-mode" value="half-year" id="half-year-mode" aria-controls="half-year-target-panel">
+                        <span>СОР за полугодие</span>
+                    </label>
+                </fieldset>
+                <div id="quarter-target-panel" class="panel-layout">
                     <form id="soch-form" class="worksheet" novalidate>
                         <div class="fields">
                             <div class="field">
@@ -62,6 +73,83 @@
                             <div class="weight-soch"><dt>СОЧ</dt><dd>50<span>%</span></dd></div>
                         </dl>
                         <div class="weight-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
+                    </aside>
+                </div>
+                <div id="half-year-target-panel" class="panel-layout" hidden>
+                    <form id="half-year-form" class="worksheet" novalidate>
+                        <div class="fields half-year-fields">
+                            <div class="field">
+                                <label for="half-year-grade">Цель за полугодие</label>
+                                <select id="half-year-grade">
+                                    <option value="3">3 (40%)</option>
+                                    <option value="4" selected>4 (65%)</option>
+                                    <option value="5">5 (85%)</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="half-year-fo">Вклад ФО из 50</label>
+                                <input type="text" id="half-year-fo" inputmode="decimal" autocomplete="off" placeholder="Например, 40">
+                            </div>
+                            <div class="field">
+                                <label for="half-year-count">Количество СОР</label>
+                                <select id="half-year-count" aria-describedby="half-year-hint">
+                                    <option value="1">1 СОР</option>
+                                    <option value="2">2 СОР</option>
+                                    <option value="3">3 СОР</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <p class="hint" id="half-year-hint">Для последнего СОР укажи только максимум баллов.</p>
+                        <div class="half-year-assessments">
+                            <fieldset class="half-year-assessment">
+                                <legend>СОР № 1</legend>
+                                <div class="fields">
+                                    <div class="field">
+                                        <label for="half-year-sor-1-max">Максимум баллов</label>
+                                        <input type="text" id="half-year-sor-1-max" inputmode="numeric" autocomplete="off">
+                                    </div>
+                                    <div class="field" hidden>
+                                        <label for="half-year-sor-1-score">Набранные баллы</label>
+                                        <input type="text" id="half-year-sor-1-score" inputmode="decimal" autocomplete="off" disabled>
+                                    </div>
+                                </div>
+                            </fieldset>
+                            <fieldset class="half-year-assessment" hidden disabled>
+                                <legend>СОР № 2</legend>
+                                <div class="fields">
+                                    <div class="field">
+                                        <label for="half-year-sor-2-max">Максимум баллов</label>
+                                        <input type="text" id="half-year-sor-2-max" inputmode="numeric" autocomplete="off">
+                                    </div>
+                                    <div class="field" hidden>
+                                        <label for="half-year-sor-2-score">Набранные баллы</label>
+                                        <input type="text" id="half-year-sor-2-score" inputmode="decimal" autocomplete="off" disabled>
+                                    </div>
+                                </div>
+                            </fieldset>
+                            <fieldset class="half-year-assessment" hidden disabled>
+                                <legend>СОР № 3</legend>
+                                <div class="fields">
+                                    <div class="field">
+                                        <label for="half-year-sor-3-max">Максимум баллов</label>
+                                        <input type="text" id="half-year-sor-3-max" inputmode="numeric" autocomplete="off">
+                                    </div>
+                                </div>
+                            </fieldset>
+                        </div>
+                        <button type="submit" class="primary calculate">Рассчитать</button>
+                        <output id="half-year-result" class="result" aria-live="polite"></output>
+                    </form>
+
+                    <aside class="reference weight-card" aria-labelledby="half-year-weight-title">
+                        <h3 id="half-year-weight-title">Вклад в итог полугодия</h3>
+                        <dl class="weight-chart weight-chart--half-year">
+                            <div class="weight-fo"><dt>ФО</dt><dd>50<span>%</span></dd></div>
+                            <div class="weight-sor"><dt>СОР</dt><dd>50<span>%</span></dd></div>
+                        </dl>
+                        <div class="weight-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
+                        <p class="hint">Вклад СОР равен доле набранных баллов от общего максимума всех СОР, умноженной на 50.</p>
                     </aside>
                 </div>
             </section>
@@ -227,7 +315,7 @@
 
     <dialog id="assessment-dialog" aria-labelledby="assessment-title">
         <h2 id="assessment-title">Данные СОР и СОЧ</h2>
-        <p class="hint" id="assessment-hint">Введи фактические или ожидаемые баллы. Вклад СОР из 25 и максимум СОЧ общие с вкладкой «СОЧ».</p>
+        <p class="hint" id="assessment-hint">Введи фактические или ожидаемые баллы. Вклад СОР из 25 и максимум СОЧ общие с режимом «СОЧ за четверть».</p>
         <form id="assessment-form" novalidate aria-describedby="assessment-hint">
             <div class="fields">
                 <div class="field">

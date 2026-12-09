@@ -220,6 +220,49 @@ h1, h2, h3, p, dl, dd { margin: 0; }
     text-wrap: pretty;
 }
 
+.target-modes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem;
+    width: min(100%, 29rem);
+    min-inline-size: 0;
+    margin: 0 0 1rem;
+    padding: 0.3rem;
+    border: 1px solid var(--line);
+    border-radius: 0.875rem;
+    background: var(--paper);
+}
+
+.target-modes label {
+    position: relative;
+    display: flex;
+    cursor: pointer;
+}
+
+.target-modes input { min-height: 0; }
+
+.target-modes span {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    min-height: 2.75rem;
+    padding: 0.4rem;
+    border: 1px solid transparent;
+    border-radius: 0.625rem;
+    color: var(--muted);
+    text-align: center;
+}
+
+.target-modes input:checked + span {
+    color: var(--accent);
+    background: var(--selected);
+}
+
+.target-modes input:focus-visible + span {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 .panel-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
@@ -246,6 +289,30 @@ h1, h2, h3, p, dl, dd { margin: 0; }
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.2rem 1rem;
+}
+
+@media (min-width: 68rem) {
+    .half-year-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.half-year-assessments {
+    display: grid;
+    gap: 0.8rem;
+    margin-top: 0.8rem;
+}
+
+.half-year-assessment {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0.55rem 0.8rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+}
+
+.half-year-assessment legend {
+    padding-inline: 0.35rem;
+    font-size: 0.875rem;
+    font-weight: 710;
 }
 
 .class-fields {
@@ -388,6 +455,8 @@ button:disabled, select:disabled, input:disabled {
     margin-top: clamp(1.5rem, 3vw, 2.5rem);
 }
 
+.weight-chart--half-year { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
 .weight-chart > div {
     display: flex;
     flex-direction: column-reverse;
@@ -466,7 +535,7 @@ button:disabled, select:disabled, input:disabled {
     color: var(--muted);
 }
 
-.class-empty, .class-method {
+.class-empty, .class-method, .weight-card .hint {
     margin-top: 1rem;
     color: var(--reference-muted);
 }
@@ -742,7 +811,7 @@ dialog .actions {
 
 @media (forced-colors: active) {
     .tabs { border: 1px solid ButtonText; }
-    .tabs [aria-selected="true"] { border-color: Highlight; }
+    .tabs [aria-selected="true"], .target-modes input:checked + span { border-color: Highlight; }
     .weight-chart > div, .threshold-list > div, .class-results > div {
         border: 1px solid CanvasText;
     }
