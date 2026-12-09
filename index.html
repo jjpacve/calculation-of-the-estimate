@@ -190,8 +190,19 @@
             <section id="panel-forecast" role="tabpanel" aria-labelledby="tab-forecast" hidden>
                 <header class="panel-heading">
                     <h2>Прогноз по ФО</h2>
-                    <p>Посмотри, как следующая ФО повлияет на оценку за четверть.</p>
+                    <p>Посмотри, как следующая ФО повлияет на оценку за <span id="forecast-period">четверть</span>.</p>
                 </header>
+                <fieldset class="target-modes" id="forecast-modes">
+                    <legend class="sr-only">Режим прогноза</legend>
+                    <label>
+                        <input class="sr-only" type="radio" name="forecast-mode" value="quarter" checked>
+                        <span>Четверть (СОР и СОЧ)</span>
+                    </label>
+                    <label>
+                        <input class="sr-only" type="radio" name="forecast-mode" value="half-year" id="forecast-half-year-mode" aria-controls="forecast-half-year-sors">
+                        <span>Полугодие (только СОР)</span>
+                    </label>
+                </fieldset>
                 <div class="panel-layout panel-layout--forecast">
                     <div class="worksheet">
                         <div id="forecast-inputs">
@@ -202,7 +213,7 @@
                                     <p class="sr-only" id="forecast-count-hint">Введи 0, если ФО ещё нет.</p>
                                 </div>
                                 <div class="field">
-                                    <label for="forecast-grade">Цель за четверть</label>
+                                    <label for="forecast-grade" id="forecast-grade-label">Цель за четверть</label>
                                     <select id="forecast-grade">
                                         <option value="3">3 (40%)</option>
                                         <option value="4">4 (65%)</option>
@@ -225,8 +236,62 @@
                                 <input type="checkbox" id="forecast-approximate">
                                 Процент ФО округлён в дневнике
                             </label>
+                            <div id="forecast-half-year-sors" hidden>
+                                <div class="fields">
+                                    <div class="field">
+                                        <label for="forecast-sor-count">Количество СОР</label>
+                                        <select id="forecast-sor-count" aria-describedby="forecast-sor-hint">
+                                            <option value="1">1 СОР</option>
+                                            <option value="2" selected>2 СОР</option>
+                                            <option value="3">3 СОР</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <p class="hint" id="forecast-sor-hint">Оставь баллы пустыми, если СОР ещё не написан.</p>
+                                <div class="half-year-assessments">
+                                    <fieldset class="half-year-assessment forecast-sor">
+                                        <legend>СОР № 1</legend>
+                                        <div class="fields">
+                                            <div class="field">
+                                                <label for="forecast-sor-1-max">Максимум баллов</label>
+                                                <input type="text" id="forecast-sor-1-max" inputmode="numeric" autocomplete="off">
+                                            </div>
+                                            <div class="field">
+                                                <label for="forecast-sor-1-score">Набранные баллы</label>
+                                                <input type="text" id="forecast-sor-1-score" inputmode="decimal" autocomplete="off">
+                                            </div>
+                                        </div>
+                                    </fieldset>
+                                    <fieldset class="half-year-assessment forecast-sor">
+                                        <legend>СОР № 2</legend>
+                                        <div class="fields">
+                                            <div class="field">
+                                                <label for="forecast-sor-2-max">Максимум баллов</label>
+                                                <input type="text" id="forecast-sor-2-max" inputmode="numeric" autocomplete="off">
+                                            </div>
+                                            <div class="field">
+                                                <label for="forecast-sor-2-score">Набранные баллы</label>
+                                                <input type="text" id="forecast-sor-2-score" inputmode="decimal" autocomplete="off">
+                                            </div>
+                                        </div>
+                                    </fieldset>
+                                    <fieldset class="half-year-assessment forecast-sor" hidden disabled>
+                                        <legend>СОР № 3</legend>
+                                        <div class="fields">
+                                            <div class="field">
+                                                <label for="forecast-sor-3-max">Максимум баллов</label>
+                                                <input type="text" id="forecast-sor-3-max" inputmode="numeric" autocomplete="off">
+                                            </div>
+                                            <div class="field">
+                                                <label for="forecast-sor-3-score">Набранные баллы</label>
+                                                <input type="text" id="forecast-sor-3-score" inputmode="decimal" autocomplete="off">
+                                            </div>
+                                        </div>
+                                    </fieldset>
+                                </div>
+                            </div>
                         </div>
-                        <div class="actions">
+                        <div class="actions" id="forecast-quarter-actions">
                             <button type="button" id="edit-assessments" aria-haspopup="dialog">Данные СОР и СОЧ…</button>
                         </div>
                     </div>

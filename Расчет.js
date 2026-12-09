@@ -284,43 +284,55 @@ function minimumNewMarks(requiredFo, currentFo, count, newMarkWeight) {
     return shortfall.scale(count).divide(headroom).ceil();
 }
 
-function forecastRows(currentFo, count, target, { sor, soch, sochMaximum }) {
-    const combined = (sor ?? zero).add(soch ?? zero);
-    const requiredFo = target.subtract(combined);
+function startForecast(currentFo, count, requiredFo, weight) {
     const scenarios = [9n, 10n].map((mark) => {
-        const markWeight = new Fraction(foWeight * mark, 10n);
+        const markWeight = new Fraction(weight * mark, 10n);
         const nextFo = currentFo.scale(count).add(markWeight).scale(1n, count + 1n);
         return { markWeight, nextFo, missing: requiredFo.subtract(nextFo) };
     });
 
     const rows = [];
     const addRow = (label, cell) => rows.push([label, ...scenarios.map(cell)]);
-    addRow("Вклад ФО после одной оценки", ({ nextFo }) => `${formatFraction(nextFo)} из 25`);
+    addRow("Вклад ФО после одной оценки", ({ nextFo }) => `${formatFraction(nextFo)} из ${weight}`);
     addRow("Изменение вклада ФО", ({ nextFo }) => {
         const delta = nextFo.subtract(currentFo);
         const value = formatFraction(delta);
         const sign = delta.numerator > 0n && value !== "0" ? "+" : "";
         return `${sign}${value} п. п.`;
     });
+    return { rows, addRow };
+}
 
-    if (sor !== null && soch !== null) {
-        addRow("Итог после одной ФО", ({ nextFo }) => `${formatFraction(combined.add(nextFo))}%`);
-        addRow("Хватит одной ФО?", ({ missing }) => missing.numerator <= 0n ? "Да" : "Нет");
-        addRow("Минимум новых ФО", ({ markWeight }) => {
-            const needed = minimumNewMarks(requiredFo, currentFo, count, markWeight);
-            if (needed === null) return "Цель недостижима";
-            return needed === 0n ? "0 (цель достигнута)" : String(needed);
-        });
-        return { rows, summary: `Вклад СОР и СОЧ — ${formatFraction(combined)} из 75.` };
-    }
+function addOutcomeRows(addRow, combined, requiredFo, currentFo, count) {
+    addRow("Итог после одной ФО", ({ nextFo }) => `${formatFraction(combined.add(nextFo))}%`);
+    addRow("Хватит одной ФО?", ({ missing }) => missing.numerator <= 0n ? "Да" : "Нет");
+    addRow("Минимум новых ФО", ({ markWeight }) => {
+        const needed = minimumNewMarks(requiredFo, currentFo, count, markWeight);
+        if (needed === null) return "Цель недостижима";
+        return needed === 0n ? "0 (цель достигнута)" : String(needed);
+    });
+}
 
-    const label = sor !== null ? "Нужно от СОЧ" : soch !== null ? "Нужно от СОР" : "Нужно от СОР и СОЧ";
-    const ceiling = (sor === null ? sorWeight : 0n) + (soch === null ? sochWeight : 0n);
+function addContributionRow(addRow, label, ceiling) {
     addRow(label, ({ missing }) => {
         if (missing.compare(new Fraction(ceiling)) > 0n) return "Не хватит максимума";
         const needed = missing.numerator <= 0n ? zero : missing;
         return `${formatFraction(needed, 6, true)} из ${ceiling}`;
     });
+}
+
+function forecastRows(currentFo, count, target, { sor, soch, sochMaximum }) {
+    const combined = (sor ?? zero).add(soch ?? zero);
+    const requiredFo = target.subtract(combined);
+    const { rows, addRow } = startForecast(currentFo, count, requiredFo, foWeight);
+
+    if (sor !== null && soch !== null) {
+        addOutcomeRows(addRow, combined, requiredFo, currentFo, count);
+        return { rows, summary: `Вклад СОР и СОЧ — ${formatFraction(combined)} из 75.` };
+    }
+
+    const label = sor !== null ? "Нужно от СОЧ" : soch !== null ? "Нужно от СОР" : "Нужно от СОР и СОЧ";
+    addContributionRow(addRow, label, (sor === null ? sorWeight : 0n) + (soch === null ? sochWeight : 0n));
 
     if (sor !== null && sochMaximum !== null) {
         addRow("Минимум целых баллов за СОЧ", ({ missing }) => {
@@ -332,7 +344,109 @@ function forecastRows(currentFo, count, target, { sor, soch, sochMaximum }) {
     return { rows, summary: "В таблице — требования после одной ФО. Введи баллы СОР и СОЧ, чтобы увидеть итог и минимум новых ФО." };
 }
 
+const forecastSorCount = element("forecast-sor-count");
+const forecastSors = [...document.querySelectorAll(".forecast-sor")].map((group, index) => {
+    const [maximum, points] = group.querySelectorAll("input");
+    return { group, maximum, points, number: index + 1 };
+});
+
+function updateForecastSors() {
+    const count = Number(forecastSorCount.value);
+    for (const { group, number } of forecastSors) group.hidden = group.disabled = number > count;
+}
+
+// Читает СОР полугодия: написанные работы дают баллы, ненаписанные — только максимум.
+function readHalfYearSors() {
+    const active = forecastSors.slice(0, Number(forecastSorCount.value));
+    for (const { maximum, points } of forecastSors) {
+        maximum.removeAttribute("aria-invalid");
+        points.removeAttribute("aria-invalid");
+    }
+
+    let earned = zero;
+    let earnedMaximum = zero;
+    let remainingMaximum = zero;
+    let allMaximums = true;
+    const remaining = [];
+    for (const { maximum, points, number } of active) {
+        const label = `СОР № ${number}`;
+        const score = validateScores(points.id, maximum.id, { label, optional: true, wholeMaximum: true });
+        if (score.field) return { error: score.message, field: score.field };
+        if (score.points !== null && score.maximum === null) {
+            return { error: `Введи максимум баллов за ${label} целым числом больше нуля.`, field: maximum };
+        }
+
+        if (score.points !== null) {
+            earned = earned.add(score.points);
+            earnedMaximum = earnedMaximum.add(score.maximum);
+            continue;
+        }
+        remaining.push(number);
+        if (score.maximum === null) allMaximums = false;
+        else remainingMaximum = remainingMaximum.add(score.maximum);
+    }
+
+    const totalMaximum = allMaximums ? earnedMaximum.add(remainingMaximum) : null;
+    const contribution = remaining.length === 0
+        ? earned.divide(earnedMaximum).scale(halfYearSorWeight)
+        : null;
+    return { earned, earnedMaximum, remaining, remainingMaximum, totalMaximum, contribution };
+}
+
+function halfYearForecastRows(currentFo, count, target, sors) {
+    const { earned, earnedMaximum, remaining, remainingMaximum, totalMaximum, contribution } = sors;
+    const requiredFo = target.subtract(contribution ?? zero);
+    const { rows, addRow } = startForecast(currentFo, count, requiredFo, halfYearFoWeight);
+
+    if (contribution !== null) {
+        addOutcomeRows(addRow, contribution, requiredFo, currentFo, count);
+        return {
+            rows,
+            summary: `СОР: ${formatFraction(earned)} из ${formatFraction(earnedMaximum)} баллов, вклад — ${formatFraction(contribution)} из 50.`,
+        };
+    }
+
+    addContributionRow(addRow, "Нужно от СОР", halfYearSorWeight);
+
+    const names = remaining.length === 1 ? `СОР № ${remaining[0]}` : `оставшиеся СОР (№ ${remaining.join(", ")})`;
+    if (totalMaximum !== null) {
+        const limit = remainingMaximum.ceil();
+        addRow(`Минимум баллов за ${names}`, ({ missing }) => {
+            // Как в «Целевом балле»: нужная сумма баллов всех СОР минус уже набранные.
+            const points = missing.scale(totalMaximum.numerator, totalMaximum.denominator * halfYearSorWeight).subtract(earned);
+            const needed = points.numerator <= 0n ? 0n : points.ceil();
+            return needed > limit ? "Не хватит максимума" : `${needed} из ${limit}`;
+        });
+    }
+
+    const written = earnedMaximum.numerator > 0n
+        ? `За написанные СОР набрано ${formatFraction(earned)} из ${formatFraction(earnedMaximum)}. `
+        : "";
+    const advice = totalMaximum === null
+        ? "Введи максимумы всех СОР, чтобы увидеть нужные баллы."
+        : "Введи баллы всех СОР, чтобы увидеть итог и минимум новых ФО.";
+    return { rows, summary: `${written}В таблице — требования после одной ФО. ${advice}` };
+}
+
+function forecastHalfYear() {
+    return element("forecast-half-year-mode").checked;
+}
+
+function updateForecastMode() {
+    const halfYear = forecastHalfYear();
+    element("forecast-half-year-sors").hidden = !halfYear;
+    element("forecast-quarter-actions").hidden = halfYear;
+    element("forecast-period").textContent = halfYear ? "полугодие" : "четверть";
+    element("forecast-grade-label").textContent = halfYear ? "Цель за полугодие" : "Цель за четверть";
+    const ownScale = element("forecast-scale").options[0];
+    ownScale.value = String(halfYear ? halfYearFoWeight : foWeight);
+    ownScale.textContent = `из ${ownScale.value}`;
+    updateForecast();
+}
+
 function updateForecast() {
+    const halfYear = forecastHalfYear();
+    const weight = halfYear ? halfYearFoWeight : foWeight;
     const countField = element("forecast-count");
     const countText = countField.value.trim();
     const count = readCount(countText);
@@ -366,13 +480,24 @@ function updateForecast() {
         return;
     }
 
-    const currentFo = first ? zero : fo.scale(foWeight, foScale);
+    const sors = halfYear ? readHalfYearSors() : null;
+    if (sors?.error) {
+        sors.field.setAttribute("aria-invalid", "true");
+        status.toggleAttribute("data-error", true);
+        status.textContent = sors.error;
+        report.hidden = true;
+        return;
+    }
+
+    const currentFo = first ? zero : fo.scale(weight, foScale);
     const target = gradeTargets[element("forecast-grade").value];
     status.textContent = first
         ? "ФО пока нет. Прогноз рассчитан для первой оценки."
-        : `Средний балл ФО — ${formatFraction(currentFo.scale(10n, foWeight))} из 10.${approximate.checked ? " Приблизительный прогноз." : ""}`;
+        : `Средний балл ФО — ${formatFraction(currentFo.scale(10n, weight))} из 10.${approximate.checked ? " Приблизительный прогноз." : ""}`;
 
-    const { rows, summary } = forecastRows(currentFo, count, target, getAssessmentContributions());
+    const { rows, summary } = halfYear
+        ? halfYearForecastRows(currentFo, count, target, sors)
+        : forecastRows(currentFo, count, target, getAssessmentContributions());
     element("forecast-summary").textContent = summary;
     element("forecast-rows").replaceChildren(...rows.map(([label, ...values]) => {
         const row = document.createElement("tr");
@@ -391,6 +516,13 @@ function updateForecast() {
 }
 
 element("forecast-inputs").addEventListener("input", updateForecast);
+forecastSorCount.addEventListener("change", () => {
+    updateForecastSors();
+    updateForecast();
+});
+element("forecast-modes").addEventListener("change", updateForecastMode);
+updateForecastSors();
+updateForecastMode();
 
 const dialog = element("assessment-dialog");
 const sorMode = element("sor-mode");
