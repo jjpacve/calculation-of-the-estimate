@@ -241,6 +241,16 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 
 .target-modes input { min-height: 0; }
 
+.journal-modes {
+    width: 100%;
+    background: var(--field);
+}
+
+.journal-modes span {
+    padding-inline: 0.15rem;
+    overflow-wrap: anywhere;
+}
+
 .target-modes span {
     display: grid;
     flex: 1;

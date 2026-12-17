@@ -6,8 +6,8 @@
     <meta name="color-scheme" content="light dark">
     <title>Калькулятор оценок</title>
     <link rel="stylesheet" href="assets/onest.css?v=2">
-    <link rel="stylesheet" href="assets/calculator.css?v=2">
-    <script src="Расчет.js?v=2" defer></script>
+    <link rel="stylesheet" href="assets/calculator.css?v=3">
+    <script src="Расчет.js?v=3" defer></script>
 </head>
 <body>
     <div class="shell">
@@ -40,6 +40,17 @@
                 </fieldset>
                 <div id="quarter-target-panel" class="panel-layout">
                     <form id="soch-form" class="worksheet" novalidate>
+                        <fieldset class="target-modes journal-modes" id="target-journal">
+                            <legend class="sr-only">Журнал для расчёта за четверть</legend>
+                            <label>
+                                <input class="sr-only" type="radio" name="target-journal" value="kundelik" checked>
+                                <span>Кунделик</span>
+                            </label>
+                            <label>
+                                <input class="sr-only" type="radio" name="target-journal" value="bilimclass">
+                                <span>BilimClass(new)</span>
+                            </label>
+                        </fieldset>
                         <div class="fields">
                             <div class="field">
                                 <label for="grade">Цель за четверть</label>
@@ -53,14 +64,15 @@
                                 <input type="text" id="soch-max" inputmode="numeric" autocomplete="off" placeholder="Например, 30">
                             </div>
                             <div class="field">
-                                <label for="fo">Вклад ФО из 25</label>
+                                <label for="fo" id="fo-label">Вклад ФО из 25</label>
                                 <input type="text" id="fo" inputmode="decimal" autocomplete="off" placeholder="Например, 20,5">
                             </div>
                             <div class="field">
-                                <label for="sor">Вклад СОР из 25</label>
+                                <label for="sor" id="sor-label">Вклад СОР из 25</label>
                                 <input type="text" id="sor" inputmode="decimal" autocomplete="off" placeholder="Например, 22">
                             </div>
                         </div>
+                        <p class="hint" id="quarter-hint" hidden>ФО и СОР делим на 2: например, 40 из 50 дают 20% за четверть. Вес СОЧ остаётся 50%.</p>
                         <button type="submit" id="calculate" class="primary calculate">Рассчитать</button>
                         <output id="result" class="result" aria-live="polite" for="grade fo sor soch-max"></output>
                     </form>
@@ -205,6 +217,17 @@
                 </fieldset>
                 <div class="panel-layout panel-layout--forecast">
                     <div class="worksheet">
+                        <fieldset class="target-modes journal-modes" id="forecast-journal">
+                            <legend class="sr-only">Журнал для расчёта за четверть</legend>
+                            <label>
+                                <input class="sr-only" type="radio" name="forecast-journal" value="kundelik" checked>
+                                <span>Кунделик</span>
+                            </label>
+                            <label>
+                                <input class="sr-only" type="radio" name="forecast-journal" value="bilimclass">
+                                <span>BilimClass(new)</span>
+                            </label>
+                        </fieldset>
                         <div id="forecast-inputs">
                             <div class="fields">
                                 <div class="field">
@@ -291,6 +314,7 @@
                                 </div>
                             </div>
                         </div>
+                        <p class="hint" id="forecast-journal-hint" hidden>Вклад в четверть: ФО и СОР из 50 делим на 2. Баллы за работы и процент из 100 вводи как обычно.</p>
                         <div class="actions" id="forecast-quarter-actions">
                             <button type="button" id="edit-assessments" aria-haspopup="dialog">Данные СОР и СОЧ…</button>
                         </div>
@@ -387,12 +411,12 @@
                 <div class="field">
                     <label for="sor-mode">Данные СОР</label>
                     <select id="sor-mode" autofocus>
-                        <option value="contribution">Вклад из 25</option>
+                        <option id="sor-contribution-option" value="contribution">Вклад из 25</option>
                         <option value="points">Баллы за все СОР</option>
                     </select>
                 </div>
                 <div class="field" id="contribution-field">
-                    <label for="assessment-sor">Вклад СОР из 25</label>
+                    <label for="assessment-sor" id="assessment-sor-label">Вклад СОР из 25</label>
                     <input type="text" id="assessment-sor" inputmode="decimal" autocomplete="off">
                 </div>
             </div>

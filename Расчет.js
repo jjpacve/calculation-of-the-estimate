@@ -129,16 +129,56 @@ function showResult(id, message, field = null) {
     }
 }
 
+// Дневник меняет только шкалу ввода. Итоговые веса четверти всегда 25 / 25 / 50.
+let journalScale = 25n;
+
+function readQuarterContribution(id, weight) {
+    const value = readNumber(id);
+    return inRange(value, journalScale) ? value.scale(weight, journalScale) : null;
+}
+
+function convertScale(field, from, to) {
+    const value = decimal(field.value);
+    if (from === to || !inRange(value, from)) return;
+    // При делении на 2 к десятичной дроби добавляется не больше одного знака.
+    const digits = value.denominator.toString().length;
+    field.value = formatFraction(value.scale(to, from), digits);
+}
+
+function updateJournal(journal) {
+    const bilim = journal === "bilimclass";
+    const nextScale = bilim ? 50n : 25n;
+    for (const field of [element("fo"), element("sor")]) {
+        convertScale(field, journalScale, nextScale);
+        field.removeAttribute("aria-invalid");
+    }
+    journalScale = nextScale;
+    for (const input of document.querySelectorAll(".journal-modes input")) {
+        input.checked = input.value === journal;
+    }
+    const sorLabel = bilim ? "СОР из 50" : "Вклад СОР из 25";
+    element("fo-label").textContent = bilim ? "ФО из 50" : "Вклад ФО из 25";
+    element("sor-label").textContent = element("assessment-sor-label").textContent = sorLabel;
+    element("fo").placeholder = bilim ? "Например, 41" : "Например, 20,5";
+    element("sor").placeholder = bilim ? "Например, 44" : "Например, 22";
+    element("quarter-hint").hidden = !bilim;
+    element("sor-contribution-option").textContent = bilim ? "Из 50 в дневнике" : "Вклад из 25";
+    element("assessment-hint").textContent = "Введи фактические или ожидаемые баллы. " +
+        sorLabel + " и максимум СОЧ общие с режимом «СОЧ за четверть».";
+    showResult("result", "");
+    updateForecastMode();
+}
+
 element("soch-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const grade = element("grade").value;
-    const fo = readNumber("fo");
-    const sor = readNumber("sor");
+    const fo = readQuarterContribution("fo", foWeight);
+    const sor = readQuarterContribution("sor", sorWeight);
     const maximum = readNumber("soch-max");
 
-    const invalidContribution = !inRange(fo, foWeight) ? "fo" : !inRange(sor, sorWeight) ? "sor" : null;
+    const invalidContribution = fo === null ? "fo" : sor === null ? "sor" : null;
     if (invalidContribution) {
-        showResult("result", "Введи ФО и СОР числами от 0 до 25.", element(invalidContribution));
+        showResult("result", `Введи ФО и СОР числами от 0 до ${journalScale}.`, element(invalidContribution));
         return;
     }
     if (!positiveInteger(maximum)) {
@@ -262,10 +302,9 @@ for (const [formId, outputId] of [
 let assessment = { sorMode: "contribution", sorPoints: "", sorMaximum: "", sochPoints: "" };
 
 function getAssessmentContributions() {
-    const enteredSor = readNumber("sor");
     const sor = assessment.sorMode === "points"
         ? scoreContribution(decimal(assessment.sorPoints), decimal(assessment.sorMaximum), sorWeight)
-        : inRange(enteredSor, sorWeight) ? enteredSor : null;
+        : readQuarterContribution("sor", sorWeight);
 
     const enteredSochMaximum = readNumber("soch-max");
     const sochMaximum = positiveInteger(enteredSochMaximum) ? enteredSochMaximum : null;
@@ -313,11 +352,11 @@ function addOutcomeRows(addRow, combined, requiredFo, currentFo, count) {
     });
 }
 
-function addContributionRow(addRow, label, ceiling) {
+function addContributionRow(addRow, label, ceiling, displayScale = ceiling) {
     addRow(label, ({ missing }) => {
         if (missing.compare(new Fraction(ceiling)) > 0n) return "Не хватит максимума";
-        const needed = missing.numerator <= 0n ? zero : missing;
-        return `${formatFraction(needed, 6, true)} из ${ceiling}`;
+        const needed = missing.numerator <= 0n ? zero : missing.scale(displayScale, ceiling);
+        return `${formatFraction(needed, 6, true)} из ${displayScale}`;
     });
 }
 
@@ -325,14 +364,24 @@ function forecastRows(currentFo, count, target, { sor, soch, sochMaximum }) {
     const combined = (sor ?? zero).add(soch ?? zero);
     const requiredFo = target.subtract(combined);
     const { rows, addRow } = startForecast(currentFo, count, requiredFo, foWeight);
+    if (journalScale !== foWeight) {
+        addRow("ФО в дневнике после одной оценки", ({ nextFo }) =>
+            `${formatFraction(nextFo.scale(journalScale, foWeight))} из ${journalScale}`);
+    }
 
     if (sor !== null && soch !== null) {
         addOutcomeRows(addRow, combined, requiredFo, currentFo, count);
         return { rows, summary: `Вклад СОР и СОЧ — ${formatFraction(combined)} из 75.` };
     }
 
-    const label = sor !== null ? "Нужно от СОЧ" : soch !== null ? "Нужно от СОР" : "Нужно от СОР и СОЧ";
-    addContributionRow(addRow, label, (sor === null ? sorWeight : 0n) + (soch === null ? sochWeight : 0n));
+    if (sor !== null) {
+        addContributionRow(addRow, "Нужно от СОЧ", sochWeight);
+    } else if (soch !== null) {
+        const label = journalScale === sorWeight ? "Нужно от СОР" : "Нужно от СОР в дневнике";
+        addContributionRow(addRow, label, sorWeight, journalScale);
+    } else {
+        addContributionRow(addRow, "Нужно от СОР и СОЧ", sorWeight + sochWeight);
+    }
 
     if (sor !== null && sochMaximum !== null) {
         addRow("Минимум целых баллов за СОЧ", ({ missing }) => {
@@ -436,21 +485,17 @@ function updateForecastMode() {
     const halfYear = forecastHalfYear();
     element("forecast-half-year-sors").hidden = !halfYear;
     element("forecast-quarter-actions").hidden = halfYear;
+    element("forecast-journal").hidden = halfYear;
+    element("forecast-journal-hint").hidden = halfYear || journalScale === foWeight;
     element("forecast-period").textContent = halfYear ? "полугодие" : "четверть";
     element("forecast-grade-label").textContent = halfYear ? "Цель за полугодие" : "Цель за четверть";
     const scaleField = element("forecast-scale");
     const ownScale = scaleField.options[0];
-    const oldWeight = BigInt(ownScale.value);
-    const newWeight = halfYear ? halfYearFoWeight : foWeight;
-    ownScale.value = String(newWeight);
-    ownScale.textContent = `из ${newWeight}`;
-
-    // Шкала «из 25» становится «из 50» и обратно: пересчитываем ФО, чтобы средний балл не менялся.
-    const foField = element("forecast-fo");
-    const fo = decimal(foField.value);
-    if (scaleField.selectedIndex === 0 && oldWeight !== newWeight && inRange(fo, oldWeight)) {
-        foField.value = formatFraction(fo.scale(newWeight, oldWeight));
-    }
+    const oldScale = BigInt(ownScale.value);
+    const newScale = halfYear ? halfYearFoWeight : journalScale;
+    ownScale.value = String(newScale);
+    ownScale.textContent = `из ${newScale}`;
+    if (scaleField.selectedIndex === 0) convertScale(element("forecast-fo"), oldScale, newScale);
     updateForecast();
 }
 
@@ -531,8 +576,11 @@ forecastSorCount.addEventListener("change", () => {
     updateForecast();
 });
 element("forecast-modes").addEventListener("change", updateForecastMode);
+for (const group of document.querySelectorAll(".journal-modes")) {
+    group.addEventListener("change", (event) => updateJournal(event.target.value));
+}
 updateForecastSors();
-updateForecastMode();
+updateJournal(document.querySelector("#target-journal input:checked").value);
 
 const dialog = element("assessment-dialog");
 const sorMode = element("sor-mode");
@@ -583,8 +631,8 @@ element("assessment-form").addEventListener("submit", (event) => {
             showResult("assessment-error", sor.message, sor.field);
             return;
         }
-    } else if (contributionField.value.trim() && !inRange(decimal(contributionField.value), sorWeight)) {
-        showResult("assessment-error", "Введи вклад СОР от 0 до 25.", contributionField);
+    } else if (contributionField.value.trim() && !inRange(decimal(contributionField.value), journalScale)) {
+        showResult("assessment-error", `Введи СОР от 0 до ${journalScale}.`, contributionField);
         return;
     }
 
