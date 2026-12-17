@@ -91,7 +91,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 
 .site-header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 1.25rem;
     padding-block: 1.4rem;
@@ -138,6 +138,97 @@ h1, h2, h3, p, dl, dd { margin: 0; }
     content: "";
 }
 
+.header-controls {
+    display: grid;
+    gap: 0.7rem;
+    width: min(100%, 33rem);
+    min-width: 0;
+}
+
+.journal-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0.25rem 0.35rem 0.35rem;
+    border: 1px solid var(--field-border);
+    border-radius: 1rem;
+    background: var(--paper);
+}
+
+.journal-switch legend {
+    margin-inline-start: 0.35rem;
+    padding-inline: 0.3rem;
+    color: var(--ink);
+    font-size: 0.875rem;
+    font-weight: 700;
+}
+
+.journal-switch label {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.journal-switch input { min-height: 0; }
+
+.journal-option {
+    display: grid;
+    flex: 1;
+    align-content: center;
+    gap: 0.14rem;
+    min-height: 3rem;
+    min-width: 0;
+    padding: 0.35rem 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: 0.7rem;
+    background: var(--field);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.journal-name::before {
+    display: inline-block;
+    width: 0.65rem;
+    height: 0.65rem;
+    margin-inline-end: 0.32rem;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    content: "";
+}
+
+.journal-option small {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.journal-switch input:checked + .journal-option {
+    border-color: var(--primary);
+    color: var(--primary-ink);
+    background: var(--primary);
+}
+
+.journal-switch input:checked + .journal-option small { color: inherit; }
+
+.journal-switch input:checked + .journal-option .journal-name::before {
+    height: 0.38rem;
+    border-width: 0 0 2px 2px;
+    border-radius: 0;
+    vertical-align: 0.16rem;
+    transform: rotate(-45deg);
+}
+
+.journal-switch input:focus-visible + .journal-option {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 .tabs {
     --tabs-inset: 0.3rem;
     --tabs-gap: 0.25rem;
@@ -151,7 +242,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
     grid-template-columns: repeat(var(--tabs-columns), minmax(0, 1fr));
     grid-auto-rows: 1fr;
     gap: var(--tabs-gap);
-    width: min(100%, 33rem);
+    width: 100%;
     padding: var(--tabs-inset);
     border-radius: 1rem;
     background: var(--paper);
@@ -240,16 +331,6 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 }
 
 .target-modes input { min-height: 0; }
-
-.journal-modes {
-    width: 100%;
-    background: var(--field);
-}
-
-.journal-modes span {
-    padding-inline: 0.15rem;
-    overflow-wrap: anywhere;
-}
 
 .target-modes span {
     display: grid;
@@ -720,6 +801,7 @@ dialog .actions {
 
 @media (hover: hover) and (pointer: fine) {
     .tabs button:not([aria-selected="true"]):hover { color: var(--ink); }
+    .journal-switch input:not(:checked) + .journal-option:hover { border-color: var(--accent); }
     button:not([role="tab"], :disabled):hover { border-color: var(--accent); }
     .primary:not(:disabled):hover {
         border-color: transparent;
@@ -827,7 +909,9 @@ dialog .actions {
 
 @media (forced-colors: active) {
     .tabs { border: 1px solid ButtonText; }
-    .tabs [aria-selected="true"], .target-modes input:checked + span { border-color: Highlight; }
+    .tabs [aria-selected="true"],
+    .target-modes input:checked + span,
+    .journal-switch input:checked + .journal-option { border-color: Highlight; }
     .weight-chart > div, .threshold-list > div, .class-results > div {
         border: 1px solid CanvasText;
     }

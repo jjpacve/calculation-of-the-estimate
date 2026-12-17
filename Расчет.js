@@ -153,9 +153,6 @@ function updateJournal(journal) {
         field.removeAttribute("aria-invalid");
     }
     journalScale = nextScale;
-    for (const input of document.querySelectorAll(".journal-modes input")) {
-        input.checked = input.value === journal;
-    }
     const sorLabel = bilim ? "СОР из 50" : "Вклад СОР из 25";
     element("fo-label").textContent = bilim ? "ФО из 50" : "Вклад ФО из 25";
     element("sor-label").textContent = element("assessment-sor-label").textContent = sorLabel;
@@ -485,7 +482,6 @@ function updateForecastMode() {
     const halfYear = forecastHalfYear();
     element("forecast-half-year-sors").hidden = !halfYear;
     element("forecast-quarter-actions").hidden = halfYear;
-    element("forecast-journal").hidden = halfYear;
     element("forecast-journal-hint").hidden = halfYear || journalScale === foWeight;
     element("forecast-period").textContent = halfYear ? "полугодие" : "четверть";
     element("forecast-grade-label").textContent = halfYear ? "Цель за полугодие" : "Цель за четверть";
@@ -576,11 +572,10 @@ forecastSorCount.addEventListener("change", () => {
     updateForecast();
 });
 element("forecast-modes").addEventListener("change", updateForecastMode);
-for (const group of document.querySelectorAll(".journal-modes")) {
-    group.addEventListener("change", (event) => updateJournal(event.target.value));
-}
+const journalMode = element("journal-mode");
+journalMode.addEventListener("change", (event) => updateJournal(event.target.value));
 updateForecastSors();
-updateJournal(document.querySelector("#target-journal input:checked").value);
+updateJournal(journalMode.querySelector("input:checked").value);
 
 const dialog = element("assessment-dialog");
 const sorMode = element("sor-mode");
